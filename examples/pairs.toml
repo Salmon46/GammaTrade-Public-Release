@@ -1,0 +1,11 @@
+strategy = "examples/pairs.py"
+symbols = ["KO", "PEP"]
+source = "yahoo"
+timeframe = "1h"
+
+[costs]
+cash = 10000
+commission_bps = 1
+
+[risk]
+allow_short = true

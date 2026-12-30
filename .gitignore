@@ -1,0 +1,39 @@
+# Keys
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.*_cache/
+dist/
+site/
+
+# C++
+build/
+*.o
+*.obj
+*.so
+*.dll
+*.dylib
+*.lib
+*.exp
+
+# Your own strategies and results
+/strategies/*
+!/strategies/README.md
+/*.html
+/*.csv
+/gammatrade.toml
+
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Compiled plugins
+*.dll
+*.so
+*.dylib

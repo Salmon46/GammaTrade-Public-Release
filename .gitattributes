@@ -1,0 +1,6 @@
+# Containers run these, so they need LF even on Windows
+*.sh text eol=lf
+*.Dockerfile text eol=lf
+
+*_pb2.py linguist-generated
+gammatrade/backtest/assets/*.js linguist-vendored -diff

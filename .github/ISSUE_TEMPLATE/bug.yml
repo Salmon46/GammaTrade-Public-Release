@@ -1,0 +1,25 @@
+name: Bug
+description: Something doesn't work as described
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How can we see it ourselves?
+      description: The command, or a short strategy, with the symbols and dates. Leave out API keys.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: info
+    attributes:
+      label: Output of `gammatrade info`
+      render: text
+    validations:
+      required: true

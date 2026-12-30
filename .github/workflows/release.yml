@@ -1,0 +1,159 @@
+name: Release
+
+# A version tag builds wheels for every platform and attaches them to a GitHub release. They also
+# go to PyPI if the repository variable PUBLISH_TO_PYPI is "true" and PyPI trusts this workflow.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install --upgrade pip
+      - run: pip install . --group dev
+      - name: Build standalone C++ runner
+        shell: bash
+        run: |
+          cmake -S services/runner -B build_runner -DCMAKE_BUILD_TYPE=Release
+          cmake --build build_runner --config Release
+          if [ -f build_runner/Release/gammatrade_runner.exe ]; then
+            echo "GAMMATRADE_RUNNER=$PWD/build_runner/Release/gammatrade_runner.exe" >> "$GITHUB_ENV"
+          else
+            echo "GAMMATRADE_RUNNER=$PWD/build_runner/gammatrade_runner" >> "$GITHUB_ENV"
+          fi
+      - run: pytest -n auto
+      - name: C++ engine tests with sanitizers
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          cmake -S cpp -B build_cpp -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -Werror"
+          cmake --build build_cpp -j
+          ctest --test-dir build_cpp --output-on-failure
+
+  wheels:
+    name: Wheel for ${{ matrix.name }}
+    needs: [test]
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - { name: Linux x86-64, os: ubuntu-latest }
+          - { name: Linux ARM, os: ubuntu-24.04-arm }
+          - { name: Windows, os: windows-latest }
+          - { name: macOS Apple silicon, os: macos-latest }
+          - { name: macOS Intel, os: macos-15-intel }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+      - run: pip install cibuildwheel
+      - run: cibuildwheel --output-dir dist
+        env:
+          CIBW_ARCHS: native
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: wheel-${{ matrix.os }}
+          path: dist/*.whl
+
+  sdist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: pipx run build --sdist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: sdist
+          path: dist/*.tar.gz
+
+  release:
+    needs: [test, wheels, sdist]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # The section of this version in the changelog
+          awk -v v="${TAG#v}" '/^## /{on = index($0, "## " v) == 1 || index($0, "## [" v "]") == 1; next} /^\[[^]]*\]: /{next} on' CHANGELOG.md > notes.md
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file notes.md
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --title "GammaTrade ${TAG#v}" --notes-file notes.md
+          fi
+
+  image:
+    name: Image ${{ matrix.image }}, ${{ matrix.arch }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        arch: [amd64, arm64]
+        image: [services, router]
+    env:
+      TARGET: ghcr.io/salmon46/gammatrade-${{ matrix.image }}:${{ github.ref_name }}-${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - run: >
+          docker build -f deploy/${{ matrix.image == 'services' && 'python' || 'router' }}.Dockerfile
+          --label org.opencontainers.image.source=https://github.com/${{ github.repository }} -t "$TARGET" .
+      - run: docker push "$TARGET"
+
+  image-tags:
+    name: Image tags
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - run: echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: One name for both processors
+        run: |
+          for image in services router; do
+            name=ghcr.io/salmon46/gammatrade-$image
+            names="-t $name:${TAG#v}"
+            case "$TAG" in *-*) ;; *) names="$names -t $name:latest" ;; esac  # not for v1.1.0-rc.1
+            docker buildx imagetools create $names "$name:$TAG-amd64" "$name:$TAG-arm64"
+          done
+
+  pypi:
+    if: vars.PUBLISH_TO_PYPI == 'true'
+    needs: [test, wheels, sdist]
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1

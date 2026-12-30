@@ -1,0 +1,1 @@
+Put your strategies, risk rules and other parts here to use them with Docker. `STRATEGY=strategies/my_strategy.py` in `.env` picks a strategy, and [Docker services](../docs/docker.md#configuration-and-custom-plugins) explains the rest.

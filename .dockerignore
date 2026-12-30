@@ -1,0 +1,13 @@
+**
+!cpp
+!gammatrade
+!proto
+!services
+!pyproject.toml
+!README.md
+!LICENSE
+!THIRD_PARTY_LICENSES.txt
+**/__pycache__
+**/build
+**/*.dll
+**/*.so

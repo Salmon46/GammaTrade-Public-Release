@@ -1,0 +1,24 @@
+# Used with ../../docker-compose.yml: only what orders pass through, next to a normal stack
+services:
+  redis:
+    ports: !override
+      - "127.0.0.1:6399:6379"
+  router:
+    environment:
+      ACCOUNT_MAX_ORDER_VALUE: 20000
+      ACCOUNT_MAX_DAILY_LOSS: 0
+      ACCOUNT_MAX_DRAWDOWN: 0
+      ACCOUNT_RULES: "strategies/rules.so:largest:most=5000"
+    volumes: !override
+      - ./tests/integration/parts:/app/strategies:ro
+  build:
+    volumes: !override
+      - ./tests/integration/parts:/app/strategies
+  execution:
+    env_file: !reset []
+    environment:
+      VENUE: paper
+      REAL_MONEY: "false"
+      PRICE_SOURCE: coinbase  # the test publishes these prices
+      SYMBOLS: AAA/USD,BBB/USD
+      PAPER_CASH: 100000

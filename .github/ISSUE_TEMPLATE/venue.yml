@@ -1,0 +1,25 @@
+name: Venue report
+description: Tell us how a broker or exchange worked, good or bad
+labels: [venue]
+body:
+  - type: input
+    id: venue
+    attributes:
+      label: Venue, and whether it was a test or a real account
+    validations:
+      required: true
+  - type: checkboxes
+    id: worked
+    attributes:
+      label: What worked?
+      options:
+        - label: Past prices
+        - label: Live prices
+        - label: Market orders
+        - label: Limit orders and cancelling
+        - label: Stop loss
+        - label: Fees were booked correctly
+  - type: textarea
+    id: notes
+    attributes:
+      label: What didn't, and anything else

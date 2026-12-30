@@ -1,0 +1,107 @@
+site_name: GammaTrade
+site_description: Modularized algorithmic trading library for designing, verifying, and deploying systematic strategies in Python and C++.
+site_url: https://salmon46.github.io/GammaTrade-Public-Release/
+repo_url: https://github.com/Salmon46/GammaTrade-Public-Release
+repo_name: GammaTrade
+edit_uri: edit/main/docs/
+copyright: GammaTrade is released under the MIT License.
+
+theme:
+  name: material
+  icon:
+    logo: material/chart-line
+  favicon: assets/favicon.svg
+  features:
+    - content.code.copy
+    - navigation.sections
+    - navigation.footer
+    - navigation.top
+    - navigation.indexes
+    - search.highlight
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      toggle: { icon: material/weather-night, name: Dark mode }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      toggle: { icon: material/weather-sunny, name: Light mode }
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - Installation: installation.md
+      - Quick start: quickstart.md
+  - Concepts:
+      - Architecture: architecture.md
+      - Data model: data-model.md
+      - Orders and fills: orders-and-fills.md
+  - Guides:
+      - Writing strategies: strategies.md
+      - Market and external data: data.md
+      - Backtesting: backtesting.md
+      - Parameter optimization: optimization.md
+      - AlphaVerify: verify.md
+      - PortfolioLab: portfolio.md
+      - Paper and live trading: live.md
+      - Venues and routing: venues.md
+      - C++ strategies and parity: cpp.md
+      - Docker services: docker.md
+      - Extending GammaTrade: extending.md
+  - Reference:
+      - Command line: cli.md
+      - Configuration: configuration.md
+      - Environment variables: environment.md
+      - Indicators: indicators.md
+      - Python API: api.md
+      - Performance: performance.md
+  - Project:
+      - Changelog: changelog.md
+      - Roadmap: roadmap.md
+      - Contributing: contributing.md
+      - Security: security.md
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          options:
+            heading_level: 3
+            show_root_heading: true
+            show_source: false
+            merge_init_into_class: true
+            show_bases: false
+            members_order: source
+            show_signature_annotations: true
+            separate_signature: true
+            docstring_section_style: list
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - pymdownx.details
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+  - toc:
+      permalink: true
+
+validation:
+  links:
+    anchors: warn

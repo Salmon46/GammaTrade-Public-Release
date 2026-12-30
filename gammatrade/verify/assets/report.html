@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>$title</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --text: #111111;
+  --muted: #555555;
+  --spine: #222222;
+  --grid: #e5e5e5;
+  --rule: #cccccc;
+  --blue: #1f77b4;
+  --blue-faint: rgba(31, 119, 180, 0.22);
+  --red: #d62728;
+  --green: #2ca02c;
+  --amber: #b45309;
+  --grey: #7f7f7f;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #141414;
+    --text: #eaeaea;
+    --muted: #a3a3a3;
+    --spine: #bdbdbd;
+    --grid: #2b2b2b;
+    --rule: #383838;
+    --blue: #5aa9e6;
+    --blue-faint: rgba(90, 169, 230, 0.25);
+    --red: #e56b6f;
+    --green: #4cc36b;
+    --amber: #eab308;
+    --grey: #9a9a9a;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.6 "Latin Modern Roman", "Computer Modern", "STIX Two Text", Georgia, "Times New Roman", serif;
+}
+main { max-width: 900px; margin: 0 auto; padding: 36px 28px 64px; }
+header { text-align: center; padding-bottom: 14px; border-bottom: 1px solid var(--spine); margin-bottom: 20px; }
+h1 { font-size: 24px; font-weight: 500; margin: 0 0 4px; }
+h2 { font-size: 16px; font-weight: 600; margin: 0; }
+p { margin: 6px 0 0; }
+.muted { color: var(--muted); font-size: 13px; }
+.verdict-row { padding: 10px 0 14px; border-bottom: 1px solid var(--rule); }
+.step { padding: 20px 0; border-bottom: 1px solid var(--rule); }
+.head { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
+.head-left { display: flex; gap: 8px; align-items: baseline; }
+.suite { font-size: 12px; color: var(--muted); font-family: "Latin Modern Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.status { font-weight: 700; font-size: 12.5px; font-family: "Latin Modern Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.pass { color: var(--green); }
+.warn { color: var(--amber); }
+.fail { color: var(--red); }
+.skip { color: var(--grey); }
+figure { margin: 14px 0 0; }
+figcaption { margin-top: 5px; font-size: 12.5px; color: var(--muted); text-align: center; font-style: italic; }
+svg { display: block; width: 100%; height: auto; background: var(--bg); }
+svg text { fill: var(--text); font-size: 10.5px; font-family: "Latin Modern Roman", Georgia, serif; }
+details { margin-top: 10px; color: var(--muted); }
+summary { cursor: pointer; font-size: 13px; }
+table {
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  margin-top: 8px;
+  border-top: 1.5px solid var(--spine);
+  border-bottom: 1.5px solid var(--spine);
+}
+td { padding: 4px 28px 4px 0; }
+td:last-child { text-align: right; padding-right: 0; font-family: "Latin Modern Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+#tip { position: fixed; display: none; pointer-events: none; background: var(--bg); color: var(--text);
+  border: 1px solid var(--spine); padding: 4px 8px; font-size: 12px; z-index: 99; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>$title</h1>
+  <div class="muted">$about</div>
+  <div class="muted" id="params"></div>
+</header>
+<div class="verdict-row"><span id="verdict" class="status"></span> <span id="explain"></span></div>
+<div id="steps"></div>
+</main>
+<div id="tip"></div>
+<script id="data" type="application/json">$data</script>
+<script>
+const data = JSON.parse(document.getElementById('data').textContent);
+const LABEL = {pass: '[PASS]', warn: '[WARN]', fail: '[FAIL]', skip: '[SKIP]'};
+const show = v => v == null ? 'n/a' : v.toLocaleString('en-US', {maximumFractionDigits: Math.abs(v) >= 100 ? 1 : 3});
+const words = s => s.replaceAll('_', ' ');
+const W = 860, H = 220, L = 58, R = 16, T = 14, B = 32;
+let figNum = 0;
+
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+function svg(parent, tag, attrs, text) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  if (text != null) node.textContent = text;
+  parent.append(node);
+  return node;
+}
+const tip = document.getElementById('tip');
+function hover(node, text) {
+  node.addEventListener('mousemove', e => {
+    tip.textContent = typeof text === 'function' ? text(e) : text;
+    tip.style.display = 'block';
+    tip.style.left = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8) + 'px';
+    tip.style.top = e.clientY + 14 + 'px';
+  });
+  node.addEventListener('mouseleave', () => tip.style.display = 'none');
+}
+function ticks(low, high) {
+  const raw = (high - low) / 4 || 1, size = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map(n => n * size).find(s => s >= raw), out = [];
+  for (let v = Math.ceil(low / step) * step; v <= high + step * 1e-6; v += step) out.push(Math.abs(v) < step * 1e-6 ? 0 : v);
+  return out;
+}
+function frame(chart, low, high, log) {
+  const box = el('figure');
+  const s = svg(box, 'svg', {viewBox: `0 0 $${W} $${H}`, role: 'img', 'aria-label': chart.title || 'Figure'});
+  const y = v => T + (high - v) / (high - low || 1) * (H - T - B);
+  for (const t of ticks(low, high)) {
+    svg(s, 'line', {x1: L, x2: W - R, y1: y(t), y2: y(t), stroke: 'var(--grid)', 'stroke-dasharray': '2,2'});
+    svg(s, 'line', {x1: L - 4, x2: L, y1: y(t), y2: y(t), stroke: 'var(--spine)'});
+    svg(s, 'text', {x: L - 7, y: y(t) + 3.5, 'text-anchor': 'end'}, show(log ? +(10 ** t).toPrecision(2) : t));
+  }
+  svg(s, 'rect', {x: L, y: T, width: W - L - R, height: H - T - B, fill: 'none', stroke: 'var(--spine)', 'stroke-width': 1});
+  const markNote = chart.kind === 'bars' && chart.mark != null ? ` (baseline = $${show(chart.mark)})` : '';
+  const cap = `Figure $${++figNum}: $${(chart.title || 'Result') + markNote}.`;
+  return {box, s, y, cap};
+}
+function heatColor(v, lo, hi) {
+  if (v == null) return 'var(--grid)';
+  const t = hi > lo ? Math.max(0, Math.min(1, (v - lo) / (hi - lo))) : 0.5;
+  const r = t < 0.5 ? 215 : Math.round(215 - (t - 0.5) * 2 * 170);
+  const g = t < 0.5 ? Math.round(68 + t * 2 * 150) : Math.round(218 - (t - 0.5) * 2 * 58);
+  const b = t < 0.5 ? 68 : Math.round(68 + (t - 0.5) * 2 * 22);
+  return `rgb($${r},$${g},$${b})`;
+}
+const DRAW = {
+  histogram(c) {
+    const {box, s, y, cap} = frame(c, 0, Math.max(1, ...c.counts));
+    const low = Math.min(c.edges[0], c.mark), high = Math.max(c.edges.at(-1), c.mark), pad = (high - low) * 0.03 || 1;
+    const x = v => L + (v - low + pad) / (high - low + 2 * pad) * (W - L - R);
+    c.counts.forEach((n, i) => {
+      const a = x(c.edges[i]), b = x(c.edges[i + 1]);
+      if (n) svg(s, 'rect', {x: a, width: Math.max(1, b - a), y: y(n), height: y(0) - y(n), fill: 'var(--blue)', 'fill-opacity': 0.82, stroke: 'var(--bg)', 'stroke-width': 0.75});
+      hover(svg(s, 'rect', {x: a, width: b - a, y: T, height: H - T - B, fill: 'transparent'}),
+        `$${show(c.edges[i])} to $${show(c.edges[i + 1])}: $${n} runs`);
+    });
+    for (const t of ticks(low, high)) {
+      svg(s, 'line', {x1: x(t), x2: x(t), y1: H - B, y2: H - B + 4, stroke: 'var(--spine)'});
+      svg(s, 'text', {x: x(t), y: H - 12, 'text-anchor': 'middle'}, show(t));
+    }
+    svg(s, 'line', {x1: x(c.mark), x2: x(c.mark), y1: T, y2: H - B, stroke: 'var(--red)', 'stroke-width': 1.75, 'stroke-dasharray': '5,3'});
+    const right = x(c.mark) > W * 0.78;
+    svg(s, 'text', {x: x(c.mark) + (right ? -6 : 6), y: T + 13, 'text-anchor': right ? 'end' : 'start', style: 'fill:var(--red);font-weight:600'},
+      (c.mark_label || 'observed') + ' = ' + show(c.mark));
+    box.append(el('figcaption', cap));
+    return box;
+  },
+  bars(c) {
+    const all = [0, ...c.values, ...(c.mark == null ? [] : [c.mark])];
+    const {box, s, y, cap} = frame(c, Math.min(...all), Math.max(...all));
+    const w = (W - L - R) / c.values.length, thick = Math.min(48, w * 0.72), every = Math.ceil(90 / w);
+    c.values.forEach((v, i) => {
+      const x = L + i * w;
+      svg(s, 'rect', {x: x + (w - thick) / 2, width: thick, y: Math.min(y(0), y(v)), height: Math.max(1, Math.abs(y(v) - y(0))), fill: 'var(--blue)', 'fill-opacity': 0.85, stroke: 'var(--spine)', 'stroke-width': 0.5});
+      if (i % every === 0) {
+        svg(s, 'line', {x1: x + w / 2, x2: x + w / 2, y1: H - B, y2: H - B + 4, stroke: 'var(--spine)'});
+        svg(s, 'text', {x: x + w / 2, y: H - 12, 'text-anchor': 'middle'}, words(c.labels[i]));
+      }
+      hover(svg(s, 'rect', {x, width: w, y: T, height: H - T - B, fill: 'transparent'}), `$${words(c.labels[i])}: $${show(v)}`);
+    });
+    svg(s, 'line', {x1: L, x2: W - R, y1: y(0), y2: y(0), stroke: 'var(--spine)', 'stroke-width': 0.9});
+    if (c.mark != null) {
+      svg(s, 'line', {x1: L, x2: W - R, y1: y(c.mark), y2: y(c.mark), stroke: 'var(--red)', 'stroke-width': 1.5, 'stroke-dasharray': '5,3'});
+    }
+    box.append(el('figcaption', cap));
+    return box;
+  },
+  paths(c) {
+    const lines = [...(c.paths || []), c.values], all = lines.flat();
+    const scale = c.log && Math.min(...all) > 0 ? Math.log10 : v => v;
+    const {box, s, y: at, cap} = frame(c, scale(Math.min(...all)), scale(Math.max(...all)), scale === Math.log10);
+    const y = v => at(scale(v));
+    const x = (i, n) => L + i / Math.max(1, n - 1) * (W - L - R);
+    lines.forEach((p, k) => svg(s, 'polyline', {points: p.map((v, i) => x(i, p.length) + ',' + y(v)).join(' '), fill: 'none',
+      stroke: k === lines.length - 1 ? 'var(--blue)' : 'var(--blue-faint)', 'stroke-width': k === lines.length - 1 ? 1.8 : 0.9}));
+    hover(svg(s, 'rect', {x: L, width: W - L - R, y: T, height: H - T - B, fill: 'transparent'}), e => {
+      const r = s.getBoundingClientRect(), at = ((e.clientX - r.left) / r.width * W - L) / (W - L - R);
+      const i = Math.max(0, Math.min(c.values.length - 1, Math.round(at * (c.values.length - 1))));
+      return `Step $${Math.round(at * 100)}%: $${show(c.values[i])}x equity`;
+    });
+    const note = c.paths ? ' Solid line: observed path; faint lines: resampled paths.' : '';
+    box.append(el('figcaption', cap + note));
+    return box;
+  },
+  heatmap(c) {
+    const box = el('figure');
+    const rows = c.y_labels.length, cols = c.x_labels.length;
+    const flat = c.matrix.flat().filter(v => v != null);
+    const lo = flat.length ? Math.min(...flat) : 0, hi = flat.length ? Math.max(...flat) : 1;
+    const cellH = Math.max(24, Math.min(34, Math.floor(250 / Math.max(1, rows))));
+    const mapL = 78, mapT = 12, mapB = 38, mapR = 16;
+    const mapH = mapT + rows * cellH + mapB;
+    const cellW = (W - mapL - mapR) / Math.max(1, cols);
+    const s = svg(box, 'svg', {viewBox: `0 0 $${W} $${mapH}`, role: 'img', 'aria-label': c.title || 'Heatmap'});
+    c.matrix.forEach((row, r) => {
+      const y = mapT + r * cellH;
+      svg(s, 'text', {x: mapL - 8, y: y + cellH / 2 + 3.5, 'text-anchor': 'end'}, c.y_labels[r]);
+      row.forEach((val, col) => {
+        const x = mapL + col * cellW;
+        const chosen = col === c.chosen_x && r === c.chosen_y;
+        const rect = svg(s, 'rect', {
+          x, y, width: cellW, height: cellH,
+          fill: heatColor(val, lo, hi),
+          stroke: chosen ? '#111111' : '#ffffff', 'stroke-width': chosen ? 2.2 : 1
+        });
+        if (val != null && cellW >= 42) {
+          svg(s, 'text', {
+            x: x + cellW / 2, y: y + cellH / 2 + 3.5, 'text-anchor': 'middle',
+            style: 'fill:#111111;font-size:10px;pointer-events:none'
+          }, show(val));
+        }
+        hover(rect, `$${c.x_name}=$${c.x_labels[col]}, $${c.y_name}=$${c.y_labels[r]} -> $${c.metric_label}: $${show(val)}` + (chosen ? ' (active)' : ''));
+      });
+    });
+    svg(s, 'rect', {x: mapL, y: mapT, width: cols * cellW, height: rows * cellH, fill: 'none', stroke: 'var(--spine)', 'stroke-width': 1});
+    c.x_labels.forEach((lbl, col) => {
+      svg(s, 'text', {x: mapL + (col + 0.5) * cellW, y: mapT + rows * cellH + 15, 'text-anchor': 'middle'}, lbl);
+    });
+    svg(s, 'text', {x: mapL + (W - mapL - mapR) / 2, y: mapH - 6, 'text-anchor': 'middle', style: 'font-weight:600'}, c.x_name);
+    box.append(el('figcaption', `Figure $${++figNum}: $${c.title || '2D Parameter Sensitivity'}.`));
+    return box;
+  },
+};
+DRAW.line = DRAW.paths;
+
+const paramPairs = Object.entries(data.params || {}).map(([k, v]) => `$${k}=$${v}`);
+if (paramPairs.length) document.getElementById('params').textContent = 'Parameters: ' + paramPairs.join(', ');
+const verdict = document.getElementById('verdict');
+verdict.textContent = LABEL[data.status];
+verdict.classList.add(data.status);
+document.getElementById('explain').textContent = data.verdict;
+
+data.steps.forEach((step, idx) => {
+  const row = el('section', null, 'step'), head = el('div', null, 'head'), left = el('div', null, 'head-left');
+  left.append(el('h2', `$${idx + 1}  $${step.question}`));
+  if (step.suite) left.append(el('span', `[$${step.suite}]`, 'suite'));
+  head.append(left, el('span', LABEL[step.status], 'status ' + step.status));
+  row.append(head, el('p', step.summary));
+  if (step.chart && step.chart.kind && DRAW[step.chart.kind]) row.append(DRAW[step.chart.kind](step.chart));
+  if (Object.keys(step.numbers || {}).length) {
+    const more = el('details'), table = el('table');
+    const tag = `$${step.name}$${step.required ? ', required' : ''}$${step.seconds != null ? `, $${step.seconds}s` : ''}`;
+    more.append(el('summary', `Metrics ($${tag})`), table);
+    for (const [k, v] of Object.entries(step.numbers)) table.insertRow().append(el('td', words(k)), el('td', show(v)));
+    row.append(more);
+  }
+  document.getElementById('steps').append(row);
+});
+</script>
+</body>
+</html>

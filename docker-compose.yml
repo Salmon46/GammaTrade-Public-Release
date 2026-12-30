@@ -1,0 +1,185 @@
+# The whole trading stack. Works without any account: live Coinbase prices, simulated orders.
+#
+#   docker compose up -d --build
+#
+# Settings go in .env (see .env.example). Dashboards are on http://localhost:3000.
+
+x-python: &python
+  build:
+    context: .
+    dockerfile: deploy/python.Dockerfile
+  image: ghcr.io/salmon46/gammatrade-services:${GAMMATRADE_VERSION:-latest}
+  restart: unless-stopped
+  depends_on:
+    redis:
+      condition: service_healthy
+
+x-trading: &trading
+  REDIS_HOST: redis
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  SYMBOLS: ${SYMBOLS:-BTC/USD,ETH/USD}
+  PRICE_SOURCE: ${PRICE_SOURCE:-coinbase}
+  VENUE: ${VENUE:-paper}
+  GAMMATRADE_WEBHOOK: ${GAMMATRADE_WEBHOOK:-}
+
+services:
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    volumes:
+      - redis:/data
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 15
+    restart: unless-stopped
+
+  market-data:
+    <<: *python
+    command: market-data
+    environment:
+      <<: *trading
+    env_file: &keys
+      - path: .env  # keys of the venue
+        required: false
+    volumes:
+      - ./strategies:/app/strategies:ro
+
+  # Optional O-Adapter service for external/alternative data feeds:
+  #   docker compose --profile external up -d
+  external-data:
+    <<: *python
+    profiles: [external]
+    command: external-data
+    environment:
+      REDIS_HOST: redis
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      EXTERNAL_ADAPTER: ${EXTERNAL_ADAPTER:-open_meteo}
+      EXTERNAL_CHANNEL: ${EXTERNAL_CHANNEL:-}
+    env_file: *keys
+    volumes:
+      - ./strategies:/app/strategies:ro
+
+  strategy:
+    <<: *python
+    command: strategy
+    environment:
+      <<: *trading
+      STRATEGY: ${STRATEGY:-sma_crossover}
+      STRATEGY_PARAMS: ${STRATEGY_PARAMS:-{}}
+      STRATEGY_RULES: ${STRATEGY_RULES:-}
+      STRATEGY_OBSERVERS: ${STRATEGY_OBSERVERS:-}
+      EXTERNAL_SOURCES: ${EXTERNAL_SOURCES:-}
+      STRATEGY_CASH: ${STRATEGY_CASH:-10000}
+      STRATEGY_MAX_DAILY_LOSS: ${STRATEGY_MAX_DAILY_LOSS:-0.05}
+      STRATEGY_MAX_DRAWDOWN: ${STRATEGY_MAX_DRAWDOWN:-0}
+      STRATEGY_MAX_LEVERAGE: ${STRATEGY_MAX_LEVERAGE:-1}
+      STRATEGY_ALLOW_SHORT: ${STRATEGY_ALLOW_SHORT:-false}
+      REAL_MONEY: ${REAL_MONEY:-false}
+      TIMEFRAME: ${TIMEFRAME:-1m}
+    env_file: *keys  # some venues only give past prices to their customers
+    volumes:
+      - sessions:/data
+      - ./strategies:/app/strategies:ro
+
+  router:
+    build:
+      context: .
+      dockerfile: deploy/router.Dockerfile
+    image: ghcr.io/salmon46/gammatrade-router:${GAMMATRADE_VERSION:-latest}
+    environment:
+      REDIS_HOST: redis
+      ACCOUNT_MAX_ORDER_SIZE: ${ACCOUNT_MAX_ORDER_SIZE:-}
+      ACCOUNT_MAX_ORDER_VALUE: ${ACCOUNT_MAX_ORDER_VALUE:-}
+      ACCOUNT_MAX_POSITION_VALUE: ${ACCOUNT_MAX_POSITION_VALUE:-}
+      ACCOUNT_MAX_POSITIONS: ${ACCOUNT_MAX_POSITIONS:-}
+      ACCOUNT_MAX_DRAWDOWN: ${ACCOUNT_MAX_DRAWDOWN:-}
+      ACCOUNT_MAX_DAILY_LOSS: ${ACCOUNT_MAX_DAILY_LOSS:-}
+      ACCOUNT_MAX_LEVERAGE: ${ACCOUNT_MAX_LEVERAGE:-}
+      ACCOUNT_MAX_ORDERS_PER_SECOND: ${ACCOUNT_MAX_ORDERS_PER_SECOND:-}
+      ACCOUNT_ALLOW_SHORT: ${ACCOUNT_ALLOW_SHORT:-}
+      ACCOUNT_RULES: ${ACCOUNT_RULES:-}
+    volumes:
+      - ./strategies:/app/strategies:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  execution:
+    <<: *python
+    command: execution
+    environment:
+      <<: *trading
+      REAL_MONEY: ${REAL_MONEY:-false}
+      PAPER_CASH: ${PAPER_CASH:-100000}
+      PAPER_MODEL: ${PAPER_MODEL:-}
+      FIX_SEQ_STORE: ${FIX_SEQ_STORE:-/data/fix_seq.json}
+    env_file: *keys
+    volumes:
+      - paper-account:/data
+      - ./strategies:/app/strategies:ro
+
+  # Only runs when asked: docker compose run --rm build strategies/rules.cpp
+  build:
+    profiles: [tools]
+    build:
+      context: .
+      dockerfile: deploy/python.Dockerfile
+      target: compiler
+    volumes:
+      - ./strategies:/app/strategies
+
+  logger:
+    <<: *python
+    command: logger
+    environment:
+      REDIS_HOST: redis
+      POSTGRES_HOST: timescaledb
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gammatrade}
+
+  timescaledb:
+    image: timescale/timescaledb:2.17.2-pg16
+    environment:
+      POSTGRES_DB: gammatrade
+      POSTGRES_USER: gammatrade
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gammatrade}
+    volumes:
+      - database:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    volumes:
+      - ./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/gammatrade.json
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gammatrade}
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    restart: unless-stopped
+
+volumes:
+  redis:
+  sessions:
+  paper-account:
+  database:
+  prometheus:
+  grafana:

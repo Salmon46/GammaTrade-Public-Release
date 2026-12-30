@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>$title</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --text: #111111;
+  --muted: #555555;
+  --spine: #222222;
+  --grid: #e5e5e5;
+  --rule: #cccccc;
+  --blue: #1f77b4;
+  --orange: #ff7f0e;
+  --green: #2ca02c;
+  --red: #d62728;
+  --grey: #7f7f7f;
+  --up-wash: rgba(44, 160, 44, 0.14);
+  --down-wash: rgba(214, 39, 40, 0.14);
+  --notice-bg: #fdf2f2;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #141414;
+    --text: #eaeaea;
+    --muted: #a3a3a3;
+    --spine: #bdbdbd;
+    --grid: #2b2b2b;
+    --rule: #383838;
+    --blue: #5aa9e6;
+    --orange: #f59e42;
+    --green: #4cc36b;
+    --red: #e56b6f;
+    --grey: #9a9a9a;
+    --up-wash: rgba(76, 195, 107, 0.18);
+    --down-wash: rgba(229, 107, 111, 0.18);
+    --notice-bg: #2a1818;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.6 "Latin Modern Roman", "Computer Modern", "STIX Two Text", Georgia, "Times New Roman", serif;
+}
+main { max-width: 960px; margin: 0 auto; padding: 36px 28px 64px; }
+header { text-align: center; padding-bottom: 14px; border-bottom: 1px solid var(--spine); margin-bottom: 24px; }
+h1 { font-size: 24px; font-weight: 500; margin: 0 0 4px; letter-spacing: 0.01em; }
+h2 { font-size: 16px; font-weight: 600; margin: 0; }
+.muted { color: var(--muted); font-size: 13px; }
+section { margin-top: 28px; }
+.head { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+.head-left { display: flex; gap: 10px; align-items: baseline; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: 12.5px; }
+.legend b { color: var(--text); font-weight: 600; font-family: "Latin Modern Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+.key { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 5px; }
+figure { margin: 0; }
+.plot { border: 1px solid var(--spine); background: var(--bg); }
+figcaption { margin-top: 6px; font-size: 12.5px; color: var(--muted); text-align: center; font-style: italic; }
+.notice { border-left: 2.5px solid var(--red); padding: 6px 12px; margin: 14px 0; background: var(--notice-bg); font-size: 13.5px; }
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px 36px; }
+.scroll { overflow: auto; max-height: 440px; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  border-top: 1.5px solid var(--spine);
+  border-bottom: 1.5px solid var(--spine);
+}
+th {
+  text-align: right;
+  font-weight: 600;
+  color: var(--text);
+  border-bottom: 0.8px solid var(--spine);
+  background: var(--bg);
+  position: sticky;
+  top: 0;
+  padding: 5px 8px;
+  white-space: nowrap;
+}
+td {
+  text-align: right;
+  padding: 4px 8px;
+  white-space: nowrap;
+  font-family: "Latin Modern Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+th:first-child, td:first-child { text-align: left; font-family: inherit; font-size: 13px; }
+table.nums th:first-child, table.nums td:first-child { text-align: right; }
+table.nums td:first-child { font-family: "Latin Modern Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+select {
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--spine);
+  padding: 1px 6px;
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>$title</h1>
+  <div class="muted" id="period"></div>
+</header>
+<div id="halt"></div>
+<section>
+  <div class="head"><h2>1 &nbsp; Summary</h2></div>
+  <table id="tiles" class="nums"></table>
+</section>
+<section>
+  <div class="head"><h2>2 &nbsp; Equity Curve</h2><div class="legend" id="equity-legend"></div></div>
+  <figure>
+    <div class="plot" id="equity"></div>
+    <figcaption>Figure 1: Strategy equity curve compared with equal-weight buy-and-hold.</figcaption>
+  </figure>
+</section>
+<section>
+  <div class="head"><h2>3 &nbsp; Drawdown</h2><div class="legend" id="drawdown-legend"></div></div>
+  <figure>
+    <div class="plot" id="drawdown"></div>
+    <figcaption>Figure 2: Peak-to-trough percentage drawdown over the backtest window.</figcaption>
+  </figure>
+</section>
+<section>
+  <div class="head">
+    <div class="head-left"><h2>4 &nbsp; Price and Executions</h2><select id="symbol" aria-label="Symbol"></select></div>
+    <div class="legend" id="price-legend"></div>
+  </div>
+  <figure>
+    <div class="plot" id="price"></div>
+    <figcaption>Figure 3: OHLC prices, indicators, and executed fills.</figcaption>
+  </figure>
+</section>
+<section>
+  <div class="head"><h2>5 &nbsp; Monthly Returns (%)</h2></div>
+  <div class="scroll"><table id="months"></table></div>
+</section>
+<section class="columns">
+  <div><div class="head"><h2>6 &nbsp; Statistics</h2></div><table id="metrics"></table></div>
+  <div><div class="head"><h2>7 &nbsp; Parameters</h2></div><table id="params"></table></div>
+</section>
+<section>
+  <div class="head"><h2>8 &nbsp; Closed Trades</h2><span class="muted" id="count"></span></div>
+  <div class="scroll"><table id="trades"></table></div>
+</section>
+</main>
+<script>$library</script>
+<script id="data" type="application/json">$data</script>
+<script>
+const data = JSON.parse(document.getElementById('data').textContent);
+const LC = LightweightCharts;
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const byId = id => document.getElementById(id);
+const number = (v, digits = 2) => v == null ? 'n/a' : v.toLocaleString('en-US', {minimumFractionDigits: digits, maximumFractionDigits: digits});
+const price = v => number(v, v >= 1000 ? 2 : v >= 1 ? 3 : 6);
+const percent = (v, sign = false) => v == null ? 'n/a' : (sign && v > 0 ? '+' : '') + number(v) + '%';
+const date = s => new Date(s * 1000).toISOString().slice(0, 10);
+const time = s => new Date(s * 1000).toISOString().slice(0, 16).replace('T', ' ');
+const line = points => points.map(([time, value]) => ({time, value}));
+
+function el(tag, text, style) {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  if (style) node.style.cssText = style;
+  return node;
+}
+function fill(table, header, rows) {
+  if (header) { const tr = table.createTHead().insertRow(); header.forEach(h => tr.append(el('th', h))); }
+  const body = table.createTBody();
+  rows.forEach(cells => { const tr = body.insertRow(); cells.forEach(c => tr.append(c instanceof Node ? c : el('td', c))); });
+}
+function legend(id, items) {
+  byId(id).replaceChildren(...items.map(({name, color, value}) => {
+    const span = el('span');
+    if (color) { const k = el('span', null, 'background:' + color); k.className = 'key'; span.append(k); }
+    span.append(name + ' ', el('b', value));
+    return span;
+  }));
+}
+
+const charts = [];
+function chart(id, height) {
+  const c = LC.createChart(byId(id), {
+    height, autoSize: true,
+    layout: {background: {color: css('--bg')}, textColor: css('--text'), fontFamily: '"Latin Modern Roman", Georgia, serif', fontSize: 11,
+             panes: {separatorColor: css('--spine')}},
+    grid: {vertLines: {color: css('--grid'), style: LC.LineStyle.Dotted}, horzLines: {color: css('--grid'), style: LC.LineStyle.Dotted}},
+    rightPriceScale: {borderColor: css('--spine')}, timeScale: {borderColor: css('--spine'), timeVisible: true, minBarSpacing: 0.001},
+    crosshair: {mode: LC.CrosshairMode.Normal},
+  });
+  byId(id).style.height = height + 'px';
+  c.timeScale().subscribeVisibleTimeRangeChange(range => sync(c, range));
+  ['pointerenter', 'pointerdown', 'touchstart'].forEach(name =>
+    byId(id).addEventListener(name, () => { active = c; }, {passive: true, capture: true}));
+  charts.push(c);
+  return c;
+}
+let active = null;
+const afterLayout = action => requestAnimationFrame(() => requestAnimationFrame(action));
+function sync(source, range) {
+  if (source !== active || !range) return;
+  charts.filter(c => c !== source).forEach(c => { try { c.timeScale().setVisibleRange(range); } catch {} });
+}
+
+const m = data.metrics;
+byId('period').textContent = date(data.period[0]) + ' to ' + date(data.period[1]) + ' (UTC)';
+fill(byId('tiles'), ['Return', 'Buy & Hold', 'Max Drawdown', 'Sharpe', 'Trades', 'Win Rate'], [[
+  percent(m.return_pct, true), percent(m.buy_and_hold_pct, true), percent(m.max_drawdown_pct),
+  number(m.sharpe), number(m.trades, 0), percent(m.win_rate_pct),
+]]);
+if (data.haltReason) {
+  const note = el('div', 'Trading stopped at a risk limit: ' + data.haltReason + '.');
+  note.className = 'notice'; byId('halt').append(note);
+}
+
+{
+  const c = chart('equity', 280);
+  const options = {lineWidth: 2, priceLineVisible: false, priceFormat: {type: 'custom', formatter: v => number(v, 0)}};
+  const hold = c.addSeries(LC.LineSeries, {...options, color: css('--grey'), lineStyle: LC.LineStyle.Dashed, lineWidth: 1.5});
+  const equity = c.addSeries(LC.LineSeries, {...options, color: css('--blue')});
+  hold.setData(line(data.hold)); equity.setData(line(data.equity));
+  const show = p => legend('equity-legend', [
+    {name: 'Strategy', color: css('--blue'), value: number(p?.get(equity)?.value ?? data.equity.at(-1)[1])},
+    {name: 'Buy & hold', color: css('--grey'), value: number(p?.get(hold)?.value ?? data.hold.at(-1)[1])},
+    ...(p?.time ? [{name: '', value: time(p.time)}] : [])]);
+  c.subscribeCrosshairMove(p => show(p.time ? Object.assign(p.seriesData, {time: p.time}) : null)); show();
+}
+{
+  const c = chart('drawdown', 150);
+  const series = c.addSeries(LC.AreaSeries, {lineWidth: 1.5, lineColor: css('--red'), topColor: css('--down-wash'),
+    bottomColor: css('--down-wash'), invertFilledArea: true, priceLineVisible: false,
+    priceFormat: {type: 'custom', formatter: v => number(v, 1) + '%'}});
+  series.setData(line(data.drawdown));
+  const show = p => legend('drawdown-legend', [{name: p?.time ? time(p.time) : 'Max',
+    color: css('--red'), value: percent(p?.seriesData.get(series)?.value ?? -m.max_drawdown_pct)}]);
+  c.subscribeCrosshairMove(p => show(p.time ? p : null)); show();
+}
+
+let priceChart;
+function drawPrice(symbol, first = false) {
+  const range = charts[0].timeScale().getVisibleRange();
+  if (priceChart) { charts.splice(charts.indexOf(priceChart), 1); priceChart.remove(); }
+  const s = data.symbols[symbol];
+  const groups = Object.groupBy ? Object.entries(Object.groupBy(Object.entries(s.below), ([n]) => n.split('.')[0]))
+    : Object.entries(s.below).map(e => [e[0], [e]]);
+  const c = priceChart = chart('price', 350 + 110 * Math.min(groups.length, 3));
+  const last = s.candles.at(-1)[4], decimals = last >= 1000 ? 2 : last >= 1 ? 3 : 6;
+  const candles = c.addSeries(LC.CandlestickSeries, {upColor: css('--green'), downColor: css('--red'), wickUpColor: css('--green'),
+    wickDownColor: css('--red'), borderVisible: false, priceLineVisible: false,
+    priceFormat: {type: 'price', precision: decimals, minMove: 10 ** -decimals}});
+  candles.setData(s.candles.map(([time, open, high, low, close]) => ({time, open, high, low, close})));
+  const palette = ['--blue', '--orange', '--green'].map(css), lines = [];
+  const add = (name, points, color, pane) => {
+    const series = c.addSeries(LC.LineSeries, {color, lineWidth: 1.75, priceLineVisible: false, lastValueVisible: pane > 0}, pane);
+    series.setData(line(points)); lines.push([name, color, series]);
+  };
+  Object.entries(s.onPrice).slice(0, 3).forEach(([name, points], i) => add(name, points, palette[i], 0));
+  groups.slice(0, 3).forEach(([, members], pane) =>
+    members.slice(0, 3).forEach(([name, points], i) => add(name, points, palette[i], pane + 1)));
+  c.panes().forEach((p, i) => p.setStretchFactor(i ? 1 : 3.5));
+  let at = 0;
+  const markers = s.fills.map(([ts, side, quantity, fillPrice, reason]) => {
+    while (at < s.candles.length - 1 && s.candles[at][0] < ts) at++;
+    return {time: s.candles[at][0], position: side === 1 ? 'belowBar' : 'aboveBar', shape: side === 1 ? 'arrowUp' : 'arrowDown',
+            color: css('--text'), text: reason || (side === 1 ? 'Buy' : 'Sell')};
+  });
+  const plain = markers.map(marker => ({...marker, text: ''}));
+  const layer = LC.createSeriesMarkers(candles, plain);
+  let labelled = false;
+  c.timeScale().subscribeVisibleLogicalRangeChange(range => {
+    const close = range && range.to - range.from < 150;
+    if (close !== labelled) { labelled = close; layer.setMarkers(close ? markers : plain); }
+  });
+  const show = p => {
+    const bar = p?.seriesData.get(candles) ?? {close: last};
+    legend('price-legend', [{name: p?.time ? time(p.time) : 'Close', value: price(bar.close)},
+      ...lines.map(([name, color, series]) => ({name, color, value: price(p?.seriesData.get(series)?.value ?? series.data().at(-1).value)}))]);
+  };
+  c.subscribeCrosshairMove(p => show(p.time ? p : null)); show();
+  if (!first) afterLayout(() => c.timeScale().setVisibleRange(range));
+}
+Object.keys(data.symbols).forEach(s => byId('symbol').append(new Option(s, s)));
+byId('symbol').onchange = event => drawPrice(event.target.value);
+drawPrice(byId('symbol').value, true);
+afterLayout(() => charts.forEach(c => c.timeScale().fitContent()));
+
+{
+  const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const years = [...new Set(data.months.map(r => r[0]))];
+  fill(byId('months'), ['Year', ...names, 'Total'], years.map(year => {
+    let total = 1;
+    const cells = names.map((_, i) => {
+      const found = data.months.find(r => r[0] === year && r[1] === i + 1);
+      if (!found) return el('td', '');
+      total *= 1 + found[2] / 100;
+      return el('td', (found[2] > 0 ? '+' : '') + number(found[2], 1), found[2] ? 'background:var(' + (found[2] > 0 ? '--up-wash' : '--down-wash') + ')' : '');
+    });
+    return [String(year), ...cells, percent(100 * (total - 1), true)];
+  }));
+}
+fill(byId('metrics'), ['Metric', 'Value'], [
+  ['Final account value', number(m.final_equity)], ['Annual return', percent(m.annual_return_pct)],
+  ['Annual volatility', percent(m.annual_volatility_pct)], ['Sortino ratio', number(m.sortino)],
+  ['Calmar ratio', number(m.calmar)], ['Longest drawdown', number(m.longest_drawdown_days, 1) + ' days'],
+  ['Time in market', percent(m.exposure_pct)], ['Profit factor', number(m.profit_factor)],
+  ['Average trade', percent(m.average_trade_pct)], ['Best trade', percent(m.best_trade_pct)],
+  ['Worst trade', percent(m.worst_trade_pct)], ['Average trade duration', number(m.average_trade_hours, 1) + (m.average_trade_hours == null ? '' : ' hours')],
+  ['Commission paid', number(m.commission)],
+]);
+fill(byId('params'), ['Parameter', 'Value'], Object.entries(data.params).map(([k, v]) => [k, String(v)]));
+byId('count').textContent = data.trades.length > 500 ? 'last 500 of ' + data.trades.length : '';
+fill(byId('trades'), ['Symbol', 'Side', 'Opened', 'Closed', 'Quantity', 'Entry', 'Exit', 'P&L', 'Return', 'Closed by'],
+  data.trades.slice(-500).reverse().map(t => [t[0], t[1], time(t[2]), time(t[3]), number(t[4], 4), price(t[5]), price(t[6]), number(t[7]), percent(t[8], true), t[9]]));
+</script>
+</body>
+</html>

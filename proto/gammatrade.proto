@@ -1,0 +1,78 @@
+// Messages between the services. docs/docker.md lists the Redis keys they travel on.
+//
+// After a change, run scripts/compile_proto.sh to update the Python module. The router's
+// C++ code is generated when it is built.
+syntax = "proto3";
+
+package gammatrade;
+
+message Tick {
+  string symbol = 1;
+  double price = 2;
+  int64 timestamp_ms = 3;
+  double bid = 4;
+  double ask = 5;
+  double volume = 6;
+}
+
+// The numbers of all enums are the same as in cpp/include/gammatrade/types.hpp
+message OrderRequest {
+  enum Action {
+    NEW = 0;
+    CANCEL = 1;
+  }
+
+  Action action = 1;
+  string client_order_id = 2;
+  string strategy = 3;  // name of the session that sent it
+  string venue = 4;
+  string symbol = 5;
+  sint32 side = 6;
+  int32 type = 7;
+  int32 time_in_force = 8;
+  double quantity = 9;
+  double limit_price = 10;
+  double stop_price = 11;
+  bool reduce_only = 12;
+  int64 created_ms = 13;
+  int64 sent_ms = 14;            // too old orders are refused instead of sent late
+  double reference_price = 15;  // last price the strategy saw, for the risk checks
+  bool post_only = 16;
+}
+
+// All amounts are totals for the order, so losing or repeating an update does no harm
+message OrderUpdate {
+  string client_order_id = 1;
+  string strategy = 2;
+  string venue = 3;
+  string symbol = 4;
+  sint32 side = 5;
+  int32 status = 6;
+  double quantity = 7;
+  double filled_quantity = 8;
+  double average_price = 9;
+  double commission = 10;
+  double fee_quantity = 11;
+  string venue_order_id = 12;
+  string message = 13;
+  int64 timestamp_ms = 14;
+}
+
+message Account {
+  string venue = 1;
+  double equity = 2;
+  double cash = 3;
+  string currency = 4;
+  double exposure = 5;
+  double day_start_equity = 6;
+  map<string, double> positions = 7;
+  int64 timestamp_ms = 8;
+}
+
+// Normalized external / alternative data event published by O-Adapters on gt:external:<source>
+message ExternalData {
+  string source = 1;
+  int64 timestamp_ms = 2;
+  map<string, double> values = 3;
+  map<string, string> tags = 4;
+}

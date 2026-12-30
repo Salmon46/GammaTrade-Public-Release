@@ -1,0 +1,120 @@
+[build-system]
+requires = ["scikit-build-core>=0.11"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "gammatrade"
+version = "1.0.0"
+description = "Modularized algorithmic trading library for designing, verifying, and deploying systematic strategies in Python and C++."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY_LICENSES.txt"]
+authors = [{ name = "GammaTrade contributors" }]
+keywords = ["algorithmic-trading", "backtesting", "trading-bot", "crypto", "stocks", "quant"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: C++",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Office/Business :: Financial :: Investment",
+    "Typing :: Typed",
+]
+dependencies = [
+    "ccxt>=4.4",
+    "numpy>=1.26",
+    "rich>=13.7",
+]
+
+[project.optional-dependencies]
+alpaca = ["alpaca-py>=0.40"]
+ib = [
+    "ib_async>=3.1,<4; python_full_version >= '3.11.4'",
+    "ib_async>=2.0,<3; python_full_version < '3.11.4'",
+]
+oanda = ["aiohttp>=3.9"]
+yahoo = ["yfinance>=0.2.50"]
+pandas = ["pandas>=2.0"]
+services = ["asyncpg>=0.29", "prometheus-client>=0.20", "protobuf>=7.35.1", "redis>=5.0"]
+all = ["gammatrade[alpaca,ib,oanda,pandas,services,yahoo]"]
+
+[dependency-groups]
+dev = [
+    "gammatrade[all]",
+    "hypothesis>=6.100",
+    "mypy>=1.14",
+    "pytest>=8.3",
+    "pytest-asyncio>=0.25",
+    "pytest-xdist>=3.6",
+    "ruff>=0.9",
+    "types-protobuf",
+]
+docs = ["mkdocs-material>=9.5", "mkdocstrings[python]>=0.27"]
+
+[project.scripts]
+gammatrade = "gammatrade.cli:main"
+
+[project.urls]
+Documentation = "https://salmon46.github.io/GammaTrade-Public-Release/"
+Source = "https://github.com/Salmon46/GammaTrade-Public-Release"
+Issues = "https://github.com/Salmon46/GammaTrade-Public-Release/issues"
+Changelog = "https://github.com/Salmon46/GammaTrade-Public-Release/blob/main/CHANGELOG.md"
+
+[tool.scikit-build]
+minimum-version = "0.11"
+cmake.source-dir = "cpp"
+cmake.build-type = "Release"
+# The library is loaded with ctypes, so one wheel works for every Python version
+wheel.py-api = "py3"
+wheel.packages = ["gammatrade"]
+sdist.include = ["cpp"]
+sdist.exclude = [
+    "/.github",
+    "/deploy",
+    "/docker-compose.yml",
+    "/docs",
+    "/mkdocs.yml",
+    "/services",
+    "/strategies",
+    "/tests",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+norecursedirs = ["integration", ".hypothesis"]  # integration needs Docker: pytest tests/integration
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+extend-exclude = ["*_pb2.py", "*_pb2.pyi"]
+
+[tool.ruff.lint]
+select = ["B", "E", "F", "I", "PIE", "RUF", "SIM", "UP"]
+ignore = ["E501", "RUF012"]
+
+[tool.mypy]
+packages = ["gammatrade"]
+check_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = ["asyncpg.*", "ccxt.*", "pandas.*", "yfinance.*"]
+ignore_missing_imports = true
+
+[tool.cibuildwheel]
+# One build per platform is enough, see wheel.py-api
+build = "cp312-*"
+skip = "*-musllinux*"
+test-command = "gammatrade info && gammatrade backtest --source synthetic"
+
+[tool.cibuildwheel.macos.environment]
+MACOSX_DEPLOYMENT_TARGET = "11.0"
